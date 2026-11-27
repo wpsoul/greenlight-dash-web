@@ -1,7 +1,7 @@
 # GreenLight Dash Server — single-owner install. See docker/env.example (copy to docker/.env).
 services:
   greenlight:
-    image: "${GREENLIGHT_IMAGE:?pin the image, e.g. ghcr.io/wpsoul/greenlight-dash:10.9.52}"
+    image: "${GREENLIGHT_IMAGE:?pin the image, e.g. ghcr.io/wpsoul/greenlight-dash:16.7.0}"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -14,7 +14,11 @@ services:
       GL_PREVIEW_ORIGIN: ${GL_PREVIEW_ORIGIN:-}
       # Quoted: an unquoted ":" inside the default makes this a nested mapping and
       # the whole file fails to parse.
-      GL_AUTH_PASSWORD_HASH: "${GL_AUTH_PASSWORD_HASH:?generate it with the hash-password command, see the README}"
+      # One of the two. The plain password is hashed on first boot and kept in
+      # /data/secrets; the variable stays authoritative, so changing it changes
+      # the password on the next start.
+      GL_AUTH_PASSWORD: "${GL_AUTH_PASSWORD:-}"
+      GL_AUTH_PASSWORD_HASH: "${GL_AUTH_PASSWORD_HASH:-}"
       GL_SESSION_SECRET: ${GL_SESSION_SECRET:-}
       GL_TRUSTED_PROXIES: ${GL_TRUSTED_PROXIES:-172.16.0.0/12}
       GL_CHROMIUM_NO_SANDBOX: "1"   # Docker's default seccomp profile blocks Chromium's user-namespace sandbox

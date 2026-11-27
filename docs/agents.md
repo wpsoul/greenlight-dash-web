@@ -1,13 +1,18 @@
 # Agents on GreenLight Dash Server
 
-The web version has no terminal and runs no agent itself. Agents run on your own computer
-and connect to the instance through the API — the same GLAI (board) and GLEA (video editor,
-mockups) you know from the desktop app, just started by you instead of by the app.
+Two ways, the same GLAI (board) and GLEA (video editor, mockups) you know from the desktop app:
 
-## Connect an agent (in the app)
+- **The browser terminal** is on by default (`GL_WEB_TERMINAL=0` turns it off). GLAI and GLEA
+  in the header run Claude Code, Codex or Antigravity (`agy`) in a terminal on the server; you
+  sign in there to your own subscription. See the README's Agents section.
+- **External agents** run on your own computer and connect to the instance through the API,
+  as below.
+
+## Connect an external agent (in the app)
 
 1. Open **GLAI** in the board header, or **GLEA** in the video editor / mockup generator,
-   and pick your agent: Claude Code CLI, Codex, Gemini CLI or OpenCode.
+   and pick **Connect External Agent** (with the terminal off, the menu lists Claude Code,
+   Codex, Antigravity CLI or OpenCode directly).
 2. The connection guide mints an API token (it asks for the owner password; the token is
    shown once) or accepts one you already have.
 3. Copy the block it shows and run it in a terminal on your computer:

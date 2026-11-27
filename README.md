@@ -20,13 +20,16 @@ curl -fsSLO https://raw.githubusercontent.com/wpsoul/greenlight-dash-web/main/do
 curl -fsSL  https://raw.githubusercontent.com/wpsoul/greenlight-dash-web/main/env.example -o .env
 # 1. pin the image and set GL_INSTANCE_URL in .env
 #    (GL_PREVIEW_ORIGIN too — a second hostname on the same container)
-# 2. owner password → paste the printed scrypt$… line into .env as GL_AUTH_PASSWORD_HASH.
-#    Straight `docker run`, because Compose refuses to run anything until .env
-#    already carries the hash this command produces.
-docker run --rm -i ghcr.io/wpsoul/greenlight-dash:<version> hash-password
+# 2. owner password: put it in .env as GL_AUTH_PASSWORD (8+ characters). The server
+#    hashes it on first boot into /data/secrets; changing the variable and restarting
+#    changes the password. Prefer not to keep it in .env? Paste a hash instead:
+docker run --rm -i ghcr.io/wpsoul/greenlight-dash:<version> hash-password   # → GL_AUTH_PASSWORD_HASH
 # 3. start
 docker compose up -d
 ```
+
+One click instead: the **Railway template** deploys this image with a volume and the
+Railway-specific variables pre-filled (see [docs/hosting/railway.md](docs/hosting/railway.md)).
 
 Put TLS in front of `127.0.0.1:8080`. Caddyfile:
 
@@ -54,18 +57,29 @@ and ffmpeg are most of it). It runs the whole app: boards, media, HTML cards, th
 editor, the agent API, AI providers with your keys, and server-side rendering — stills,
 previews and final videos for agents.
 
+It is built for **linux/amd64** — the architecture nearly every VPS and managed host
+runs. There is no arm64 build, so Graviton/Ampere instances and Apple Silicon machines
+cannot run it without emulation.
+
 Rendering needs Chromium, ffmpeg and free disk; `GET /api/ready` reports each of them,
-and Settings ▸ Server shows the result. Routes that reach the host's filesystem, launch
-local applications or open a shell do not exist on a server at all.
+and Settings ▸ Server shows the result. Routes that reach the host's filesystem or launch
+local applications do not exist on a server at all; the only shell is the browser
+terminal (see Agents below).
 
 Rendering works on a CPU-only server (open-source Chromium, frames encoded by
 ffmpeg). Expect minutes, not seconds, for effect-heavy 1080p on a small VPS.
 
 ## Agents
 
-- **External agents** are the way to work with agents on the web version: there is no
-  terminal in the browser. Open **GLAI** (board) or **GLEA** (video editor / mockups) in
-  the header and pick Claude Code, Codex, Gemini CLI or OpenCode: the connection modal
+- **The browser terminal** is on by default (`backend/web_terminal.py`; `GL_WEB_TERMINAL=0`
+  turns it off). **GLAI** (board) and **GLEA** (video editor / mockups) in the header run
+  Claude Code, Codex or Antigravity (`agy`) in a terminal on the server; you sign in there to your own
+  subscription, and the login stays in the CLI's own files under `GL_AGENT_HOME`. Each
+  shell runs as an unprivileged user with a minimal environment and its own board API
+  token, and only the owner's browser session can open one.
+- **External agents** run on your own computer: pick **Connect External Agent** in the
+  same menu (with the terminal off, the menu lists Claude Code, Codex, Antigravity CLI or
+  OpenCode directly). The connection modal
   mints an API token (owner password), downloads the bundled `greenlight-dash` skill
   and shows one copyable block to run on your own computer —
   `export GREENLIGHT_API_BASE_URL=…`, `export GREENLIGHT_API_TOKEN=glt_…`, the skill
@@ -79,8 +93,9 @@ ffmpeg). Expect minutes, not seconds, for effect-heavy 1080p on a small VPS.
 
 - Owner password (scrypt), HttpOnly session cookie bound to the instance hostname,
   CSRF header on writes, bearer tokens for agents, login rate limit.
-- Default-deny route policy: desktop-only routes (host paths, native apps, terminal,
-  Telegram, sounds) do not exist on a server.
+- Default-deny route policy: desktop-only routes (host paths, native apps, the desktop
+  terminal, Telegram, sounds) do not exist on a server. The browser terminal is the
+  server's own (owner session only, `GL_WEB_TERMINAL=0` turns it off).
 - Outbound policy at connect time: private, loopback, link-local and metadata
   addresses are refused for every fetch and for yt-dlp/curl through an internal
   egress proxy. `GL_OUTBOUND_ALLOW_HOSTS` allow-lists internal providers.
@@ -90,15 +105,29 @@ ffmpeg). Expect minutes, not seconds, for effect-heavy 1080p on a small VPS.
 
 ## Backup, restore, upgrade
 
-- Online backup: `POST /api/admin/backup` with the owner
-  session: writes pause for a few seconds, the SQLite backup API snapshots the DB and
-  the durable directories are archived to `/data/backups/…tar.gz`. Download via
-  `GET /api/admin/backups/<name>`.
+- Online backup: header ▸ Update ▸ **Back up now** (owner session), or
+  `POST /api/admin/backup` (`?background=1` answers 202 and reports on
+  `GET /api/admin/backup/status`). Writes pause while the SQLite backup API snapshots the
+  DB and the durable directories are archived to `/data/backups/…tar.gz`; it answers 507
+  when the volume can't hold the archive. Download via `GET /api/admin/backups/<name>`,
+  free the space with `DELETE /api/admin/backups/<name>`.
 - Offline: stop the container, `docker compose run --rm greenlight backup /data/backups/manual.tar.gz`.
 - Restore into an EMPTY volume: `docker compose run --rm greenlight restore /data/backups/<file>.tar.gz`
   (mount the archive inside `/data` first). Restore never overwrites a live root.
-- Upgrade: back up, change the image tag, `docker compose up -d`. A data root written by
-  a newer server refuses to start on an older image.
+- Upgrade: change the image tag, `docker compose pull && docker compose up -d`. The header's
+  **Update** dialog shows the steps for the platform the server detects (Railway, Render,
+  Fly, otherwise Compose) and a prompt to hand to an AI agent. On Railway it updates in one
+  click with a project token the owner pastes once (`secrets/railway_token`); Railway's own
+  Auto Updates (Service ▸ Settings ▸ Source) work too.
+- Automatic snapshot: the first boot of a newer release saves the database, `secrets/`,
+  `instance_id` and every board's `.database/board.json` (not media, which no release
+  rewrites) to `/data/backups/greenlight-preupgrade-<from>-to-<to>-<time>.tar.gz` before it
+  migrates anything; the newest three are kept. Put one back with the server stopped:
+  `docker compose run --rm greenlight restore-db /data/backups/greenlight-preupgrade-….tar.gz`
+  (the files it replaces go to `/data/backups/replaced-<time>/`).
+- Rolling back: a data root records the oldest release that can open it (`DATA_COMPAT_FLOOR`
+  in `backend/ops.py`, currently 11.0.0), so setting an older tag at or above it just works.
+  Older than that, the server refuses to start; restore the snapshot or a backup.
 - Health: `GET /health` (public), `GET /api/ready` (authenticated diagnostics).
   Uploads, downloads, renders and tasks return 507 below `GL_MIN_FREE_BYTES` (1 GiB).
 
@@ -120,4 +149,8 @@ same domain reuses its activation.
 - "refusing to start": a required variable is missing; the message names it.
 - Renders fail on a CPU host: check `/api/ready` → `chromium`; mount a 1 GB `shm_size`.
 - Behind Cloudflare/other proxies set `GL_TRUSTED_PROXIES` to the proxy's network so
-  rate limits see real client addresses.
+  rate limits see real client addresses. Only list networks that cannot be reached
+  directly: `X-Forwarded-For` from a trusted peer is taken at face value. Failed logins
+  are also capped per peer and per instance, so a rotating header buys nothing.
+- Changing the owner password (`GL_AUTH_PASSWORD`/`GL_AUTH_PASSWORD_HASH`) and restarting
+  signs every browser session out; agent tokens are unaffected and revoked separately.

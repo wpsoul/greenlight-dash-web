@@ -30,4 +30,4 @@
    `Settings ▸ API Keys ▸ Server`.
 
 Backups: `POST /api/admin/backup` from your browser session, or stop the stack and copy
-`data/`. Upgrade: back up, change `GREENLIGHT_IMAGE` in `.env`, `docker compose pull && docker compose up -d`.
+`data/`. Upgrade: change `GREENLIGHT_IMAGE` in `.env`, `docker compose pull && docker compose up -d` (the server snapshots its database before the new version first starts; see the header's Update dialog).

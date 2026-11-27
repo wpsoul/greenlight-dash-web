@@ -2,7 +2,7 @@ app = "my-greenlight"
 primary_region = "ams"
 
 [build]
-  image = "ghcr.io/wpsoul/greenlight-dash:10.9.2"
+  image = "ghcr.io/wpsoul/greenlight-dash:16.7.0"
 
 [env]
   GL_DEPLOY_MODE = "selfhosted"
