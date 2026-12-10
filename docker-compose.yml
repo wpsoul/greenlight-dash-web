@@ -1,7 +1,7 @@
 # GreenLight Dash Server — single-owner install. See docker/env.example (copy to docker/.env).
 services:
   greenlight:
-    image: "${GREENLIGHT_IMAGE:?pin the image, e.g. ghcr.io/wpsoul/greenlight-dash:17.1.0}"
+    image: "${GREENLIGHT_IMAGE:?pin the image, e.g. ghcr.io/wpsoul/greenlight-dash:17.2.0}"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

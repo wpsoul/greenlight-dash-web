@@ -3,7 +3,7 @@ services:
     name: greenlight-dash
     runtime: image
     image:
-      url: ghcr.io/wpsoul/greenlight-dash:17.1.0
+      url: ghcr.io/wpsoul/greenlight-dash:17.2.0
     plan: pro
     healthCheckPath: /health
     disk:
