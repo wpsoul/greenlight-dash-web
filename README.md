@@ -88,11 +88,25 @@ ffmpeg). Expect minutes, not seconds, for effect-heavy 1080p on a small VPS.
   `https://boards.example.com/api/…`. Tokens are listed and revoked in
   `Settings ▸ API Keys ▸ Server`. Long operations are jobs: `GET /api/jobs?active=true`,
   `DELETE /api/jobs/{id}`, `POST /api/jobs/download`.
+- **A token for one board** is for work you hand to an agent you do not fully trust with
+  everything, e.g. one customer order per board: it reaches that board's cards, media,
+  video projects, renders and jobs, and nothing else (other boards, the board list,
+  sharing, posting, schedules, settings answer `403` with `"code": "board_scope"`). It
+  lives 24 hours by default (at most 30 days) and dies with its board. Make one in
+  `Settings ▸ API Keys ▸ Server` (pick the board), on the host with
+  `web_entry.py tokens issue <name> --board <board_id> [--hours N] [--spend]`, or from a
+  whole-server token that may run agents: `POST /api/auth/tokens`
+  `{"name", "board_id", "can_spend", "expires_in_hours"}` (`tokens issue <name> --agents`
+  makes such a token on the host); the token that made it revokes it with
+  `DELETE /api/auth/tokens/{id}`. `can_spend` lets it run paid
+  AI (generation, transcription, GreenLight Cloud renders). A server render started with
+  it reads that board only, so a page inside the project cannot read other boards either.
 
 ## Security model
 
 - Owner password (scrypt), HttpOnly session cookie bound to the instance hostname,
-  CSRF header on writes, bearer tokens for agents, login rate limit.
+  CSRF header on writes, bearer tokens for agents (whole-server or one board), login
+  rate limit.
 - Default-deny route policy: desktop-only routes (host paths, native apps, the desktop
   terminal, Telegram, sounds) do not exist on a server. The browser terminal is the
   server's own (owner session only, `GL_WEB_TERMINAL=0` turns it off).
